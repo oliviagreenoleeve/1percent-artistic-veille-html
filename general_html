@@ -1,0 +1,52 @@
+import requests
+from bs4 import BeautifulSoup
+import requests.compat
+
+# Keywords to search
+KEYWORDS = [
+    "1 % artistique",
+    "1% artistique",
+    "1 pour 100 artistique",
+    "commande artistique",
+    "décoration de bâtiment",
+    "parcours artistique",
+    "art contemporain",
+    "plasticien",
+    "plasticienne"
+]
+
+# List of French regional websites
+PAGES_TO_SCRAPE = [
+    "https://www.auvergnerhonealpes.fr/culture/appels-a-projets",
+    "https://www.bretagne.bzh/culture",
+    # Add other region URLs here
+]
+
+results = []
+
+for url in PAGES_TO_SCRAPE:
+    try:
+        r = requests.get(url, timeout=15)
+        soup = BeautifulSoup(r.text, "html.parser")
+        for a in soup.find_all("a", href=True):
+            text = (a.get_text(" ", strip=True) + " " + (a.find_parent().get_text(" ", strip=True) if a.find_parent() else "")).lower()
+            if any(k.lower() in text for k in KEYWORDS):
+                link = a['href']
+                if link.startswith("/"):
+                    link = requests.compat.urljoin(url, link)
+                results.append({"title": a.get_text(" ", strip=True), "link": link})
+    except:
+        continue
+
+# Generate static HTML
+html_content = "<!DOCTYPE html>\n<html>\n<head>\n<title>1% Artistic Calls</title>\n</head>\n<body>\n"
+html_content += "<h1>Daily 1% Artistic Calls</h1>\n<ul>\n"
+
+for r in results:
+    html_content += f'<li><a href="{r["link"]}" target="_blank">{r["title"]}</a></li>\n'
+
+html_content += "</ul>\n</body>\n</html>"
+
+# Save to index.html
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
